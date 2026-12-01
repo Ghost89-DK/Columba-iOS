@@ -1,6 +1,9 @@
 name: Build IPA
 
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 5 2 12 *'
 
 jobs:
   build:
