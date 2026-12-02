@@ -19,6 +19,14 @@ jobs:
           support/fetch-python.sh
           support/fetch-wheels.sh
 
+      - name: Patch Python signing step for unsigned build
+        run: |
+          set -euo pipefail
+          F=Frameworks/Python.xcframework/build/utils.sh
+          perl -pi -e 's/--sign "\$EXPANDED_CODE_SIGN_IDENTITY"/--sign -/g' "$F"
+          grep -n 'codesign --force' "$F"
+          grep -q -- '--sign - ' "$F"
+
       - name: Select Xcode
         run: |
           set -euo pipefail
@@ -26,7 +34,7 @@ jobs:
           sudo xcode-select -s "$XCODE"
           xcodebuild -version
 
-      - name: Build ad-hoc signed
+      - name: Build unsigned
         run: |
           set -euo pipefail
           xcodebuild -project Columba.xcodeproj \
@@ -35,14 +43,18 @@ jobs:
             -sdk iphoneos \
             -derivedDataPath build \
             -skipMacroValidation \
-            CODE_SIGN_IDENTITY="-" \
-            EXPANDED_CODE_SIGN_IDENTITY="-" \
-            CODE_SIGNING_REQUIRED=YES \
-            CODE_SIGNING_ALLOWED=YES \
-            CODE_SIGN_ENTITLEMENTS="" \
-            DEVELOPMENT_TEAM="" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             build
 
       - name: Package IPA
         run: |
-          set -
+          set -euo pipefail
+          APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -1)
+          mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry Columba.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Columba-ipa
+          path: Columba.ipa
